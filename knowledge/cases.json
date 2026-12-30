@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "cases": [
+    {
+      "id": "europe_daily_report_fill",
+      "name": "欧洲日报生产报表与集运表填写",
+      "keywords": ["欧洲日报", "生产日报", "生产日报表", "集运表", "粘贴数据表", "报表填写", "填写"],
+      "examples": ["填写今天的欧洲生产日报表和集运表", "用昨天的数据填写生产日报和集运表"],
+      "intent": "从粘贴数据表读取欧洲及澳洲风场指标并填写两类日报模板",
+      "steps": ["解析填报日期", "读取粘贴数据表欧洲及澳洲工作表", "按场站映射整理指标", "填写生产运行情况日报表", "填写集运系统表", "校验输出"],
+      "fixed_rules": ["欧洲数据位于欧洲工作表第19至22行，第23行为总计", "欧洲场站 Grammatikaki Organis Megavouni Korfovouni 对应格瑞姆 奥甘尼 麦格沃尼 卡夫沃尼", "生产日报第12行填写发电量 上网电量 平均风速", "集运表第10 11 14 16行第3列分别填写发电量 上网电量 明日预测 平均风速", "未知路径使用占位符"],
+      "fallback_plan": {
+        "intent": "从粘贴数据表读取欧洲风场指标并填写生产日报和集运表",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "今日"}},
+          {"id": "s2", "macro": "excel.read_table", "params": {"path": "{{INPUT_PATH}}", "sheet": "欧洲", "min_row": 19, "max_row": 23}},
+          {"id": "s3", "macro": "transform.aggregate", "params": {"rows": "$s2.rows", "operations": {"发电量": {"op": "sum", "field": "发电量"}, "上网电量": {"op": "sum", "field": "上网电量"}, "平均风速": {"op": "avg", "field": "平均风速"}}}},
+          {"id": "s4", "macro": "transform.map_fields", "params": {"source": "$s3.values", "mapping": {"C12": "发电量", "D12": "上网电量", "E12": "平均风速"}}},
+          {"id": "s5", "macro": "excel.write_cells", "params": {"template_path": "{{OUTPUT_PATH}}", "output_path": "{{OUTPUT_PATH}}", "sheet": "生产运行情况日报表", "values": "$s4.values", "confirm": true}},
+          {"id": "s6", "macro": "transform.map_fields", "params": {"source": "$s3.values", "mapping": {"C10": "发电量", "C11": "上网电量", "C16": "平均风速"}}},
+          {"id": "s7", "macro": "excel.write_cells", "params": {"template_path": "{{OUTPUT_PATH}}", "output_path": "{{OUTPUT_PATH}}", "sheet": "集运系统表", "values": "$s6.values", "confirm": true}},
+          {"id": "s8", "macro": "validate.output", "params": {"path": "$s7.output_path", "extensions": [".xlsx"]}}
+        ]
+      }
+    },
+    {
+      "id": "europe_email_extract",
+      "name": "欧洲日报邮件数据提取",
+      "keywords": ["欧洲日报", "邮件", "发电量", "粘贴数据表", "邮件提取", "提取"],
+      "examples": ["提取昨天欧洲日报邮件里的发电量数据，并写入粘贴数据表"],
+      "intent": "提取指定日期欧洲公司发电量日报邮件数据并写入粘贴数据表",
+      "steps": ["解析邮件日期", "生成集团邮件导出计划", "读取导出的中间表格", "清洗并映射风场数据", "写入粘贴数据表欧洲工作表", "校验输出"],
+      "fixed_rules": ["邮件标题包含欧洲公司发电量日报", "只保留含风电场和当日发电量的表格", "写入粘贴数据表的欧洲工作表第19行起", "网页登录和点击由Cyclone组件负责", "未知路径使用占位符"],
+      "fallback_plan": {
+        "intent": "导出欧洲公司发电量日报邮件并写入粘贴数据表",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "昨日"}},
+          {"id": "s2", "macro": "browser.export_plan", "params": {"system": "集团邮箱", "report": "欧洲公司发电量日报", "output_path": "{{OUTPUT_PATH}}", "filters": {"date": "$s1.start_date"}, "confirm": true}},
+          {"id": "s3", "macro": "excel.read_table", "params": {"path": "{{OUTPUT_PATH}}"}},
+          {"id": "s4", "macro": "transform.filter", "params": {"rows": "$s3.rows", "conditions": [{"field": "风电场", "op": "contains", "value": "风电"}]}},
+          {"id": "s5", "macro": "transform.aggregate", "params": {"rows": "$s4.rows", "operations": {"发电量": {"op": "sum", "field": "发电量"}}}},
+          {"id": "s6", "macro": "transform.map_fields", "params": {"source": "$s5.values", "mapping": {"C19": "发电量"}}},
+          {"id": "s7", "macro": "excel.write_cells", "params": {"template_path": "{{INPUT_PATH}}", "output_path": "{{INPUT_PATH}}", "sheet": "欧洲", "values": "$s6.values", "confirm": true}},
+          {"id": "s8", "macro": "validate.output", "params": {"path": "$s7.output_path", "extensions": [".xlsx"]}}
+        ]
+      }
+    },
+    {
+      "id": "jiyun_daily_import",
+      "name": "集运系统日报导入",
+      "keywords": ["集运系统", "集运日报", "日报导入", "场站日报", "上传", "导入"],
+      "examples": ["把今天的集运系统表导入集运系统日报"],
+      "intent": "整理并校验七个风场日报文件，生成集运系统上传计划",
+      "steps": ["解析填报日期", "查找七个场站日报文件", "校验文件完整性", "生成集运系统上传计划"],
+      "fixed_rules": ["覆盖欧洲4个和澳洲3个风场", "网页登录 查询 导入 保存和提交由Cyclone组件负责", "未知目录和网址使用占位符"],
+      "fallback_plan": {
+        "intent": "查找集运系统表并生成日报导入计划",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "今日"}},
+          {"id": "s2", "macro": "file.find", "params": {"directory": "{{INPUT_PATH}}", "pattern": "*集运*日报*.xlsx", "latest_only": true}},
+          {"id": "s3", "macro": "validate.output", "params": {"path": "$s2.files.0", "extensions": [".xlsx"]}},
+          {"id": "s4", "macro": "browser.upload_plan", "params": {"system": "集运系统", "file_path": "$s2.files.0", "fields": {"date": "$s1.start_date", "url": "{{SYSTEM_URL}}"}, "confirm": true}}
+        ]
+      }
+    },
+    {
+      "id": "monthly_indicator_stats",
+      "name": "各月指标统计",
+      "keywords": ["各月指标", "月度指标", "电量", "损失电量", "风场统计", "各风场"],
+      "examples": ["统计上月各风场电量和损失电量指标"],
+      "intent": "按月份和场站统计电量及损失电量指标",
+      "steps": ["解析统计月份", "读取月度数据", "按场站筛选", "聚合指标", "进行单位换算", "写入结果模板"],
+      "fixed_rules": ["统计范围默认上月", "保留场站维度", "未知文件路径使用占位符"],
+      "fallback_plan": {
+        "intent": "按月份统计各风场电量和损失电量并写入结果模板",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "上月"}},
+          {"id": "s2", "macro": "excel.read_table", "params": {"path": "{{INPUT_PATH}}"}},
+          {"id": "s3", "macro": "transform.aggregate", "params": {"rows": "$s2.rows", "operations": {"电量": {"op": "sum", "field": "电量"}, "损失电量": {"op": "sum", "field": "损失电量"}}}},
+          {"id": "s4", "macro": "transform.unit_convert", "params": {"values": "$s3.values", "factors": {"电量": 1, "损失电量": 1}}},
+          {"id": "s5", "macro": "transform.map_fields", "params": {"source": "$s4.values", "mapping": {"B2": "电量", "C2": "损失电量"}}},
+          {"id": "s6", "macro": "excel.write_cells", "params": {"template_path": "{{OUTPUT_PATH}}", "output_path": "{{OUTPUT_PATH}}", "values": "$s5.values", "confirm": true}}
+        ]
+      }
+    },
+    {
+      "id": "power_data_report_upload",
+      "name": "集团网站电力数据填报上传",
+      "keywords": ["集团网站", "电力数据填报", "生产日报", "报表上传", "汇总填报表", "上传到集团"],
+      "examples": ["把今天欧洲和澳洲各风场的生产日报上传到集团网站"],
+      "intent": "校验七个风场生产日报并生成集团网站上传计划",
+      "steps": ["解析填报日期", "查找七个场站生产日报", "校验文件", "生成逐场站上传计划"],
+      "fixed_rules": ["覆盖欧洲4个和澳洲3个风场", "网页选择场站 日期和导入由Cyclone组件负责", "未知路径和网址使用占位符"],
+      "fallback_plan": {
+        "intent": "查找各风场生产日报并生成集团网站上传计划",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "今日"}},
+          {"id": "s2", "macro": "file.find", "params": {"directory": "{{INPUT_PATH}}", "pattern": "*生产日报*.xlsx", "latest_only": false}},
+          {"id": "s3", "macro": "validate.output", "params": {"path": "$s2.files.0", "extensions": [".xlsx"]}},
+          {"id": "s4", "macro": "browser.upload_plan", "params": {"system": "集团网站", "file_path": "$s2.files.0", "fields": {"date": "$s1.start_date", "url": "{{SYSTEM_URL}}"}, "confirm": true}}
+        ]
+      }
+    },
+    {
+      "id": "provincial_monthly_info",
+      "name": "省调月运行信息",
+      "keywords": ["省调", "月运行信息", "月报", "运行信息报表"],
+      "examples": ["统计上月各场站省调月运行信息并生成报表"],
+      "intent": "汇总上月各场站运行数据并填写省调月运行信息模板",
+      "steps": ["解析上月日期范围", "查找并读取源表", "筛选有效数据", "按场站聚合", "映射模板字段", "写入并校验输出"],
+      "fixed_rules": ["默认统计上月", "未知源文件和模板路径使用占位符"],
+      "fallback_plan": {
+        "intent": "汇总上月各场站运行数据并填写省调月运行信息模板",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "上月"}},
+          {"id": "s2", "macro": "file.find", "params": {"directory": "{{INPUT_PATH}}", "pattern": "*运行*.xlsx", "latest_only": true}},
+          {"id": "s3", "macro": "excel.read_table", "params": {"path": "$s2.files.0"}},
+          {"id": "s4", "macro": "transform.filter", "params": {"rows": "$s3.rows", "conditions": [{"field": "场站", "op": "contains", "value": ""}]}},
+          {"id": "s5", "macro": "transform.aggregate", "params": {"rows": "$s4.rows", "operations": {"发电量": {"op": "sum", "field": "发电量"}}}},
+          {"id": "s6", "macro": "transform.map_fields", "params": {"source": "$s5.values", "mapping": {"B2": "发电量"}}},
+          {"id": "s7", "macro": "excel.write_cells", "params": {"template_path": "{{OUTPUT_PATH}}", "output_path": "{{OUTPUT_PATH}}", "values": "$s6.values", "confirm": true}},
+          {"id": "s8", "macro": "validate.output", "params": {"path": "$s7.output_path", "extensions": [".xlsx"]}}
+        ]
+      }
+    },
+    {
+      "id": "zhikui_power_stat",
+      "name": "治亏企业电量统计",
+      "keywords": ["治亏", "企业电量", "故障损失电量", "电量统计"],
+      "examples": ["统计治亏企业上月电量数据"],
+      "intent": "统计治亏企业指定月份的电量及故障损失电量",
+      "steps": ["解析统计月份", "读取配置及数据表", "汇总电量", "读取故障损失电量", "计算并写入结果", "校验输出"],
+      "fixed_rules": ["默认统计上月", "密码类配置不得输出", "未知文件路径使用占位符"],
+      "fallback_plan": {
+        "intent": "统计治亏企业电量及故障损失电量并写入结果",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "上月"}},
+          {"id": "s2", "macro": "excel.read_table", "params": {"path": "{{INPUT_PATH}}"}},
+          {"id": "s3", "macro": "transform.aggregate", "params": {"rows": "$s2.rows", "operations": {"电量": {"op": "sum", "field": "电量"}, "故障损失电量": {"op": "sum", "field": "故障损失电量"}}}},
+          {"id": "s4", "macro": "transform.map_fields", "params": {"source": "$s3.values", "mapping": {"B2": "电量", "C2": "故障损失电量"}}},
+          {"id": "s5", "macro": "excel.write_cells", "params": {"template_path": "{{OUTPUT_PATH}}", "output_path": "{{OUTPUT_PATH}}", "values": "$s4.values", "confirm": true}},
+          {"id": "s6", "macro": "validate.output", "params": {"path": "$s5.output_path", "extensions": [".xlsx"]}}
+        ]
+      }
+    },
+    {
+      "id": "wind_log_analysis",
+      "name": "风电日志故障统计",
+      "keywords": ["风电日志", "运行日志", "停机类别", "故障次数", "停机时长"],
+      "examples": ["分析今日风电日志，读取运行日志工作表，筛选停机类别为故障的记录，统计故障次数和总停机时长。文件路径暂时预留。"],
+      "intent": "读取风电运行日志，筛选故障停机记录并统计次数与时长",
+      "steps": ["解析日志日期", "查找风电日志文件", "读取运行日志工作表", "筛选故障停机", "统计次数和时长"],
+      "fixed_rules": ["默认读取运行日志工作表", "停机类别等于故障", "未知路径使用占位符"],
+      "fallback_plan": {
+        "intent": "读取今日风电日志并统计故障记录",
+        "missing_inputs": [],
+        "steps": [
+          {"id": "s1", "macro": "date.resolve", "params": {"expression": "今日"}},
+          {"id": "s2", "macro": "file.find", "params": {"directory": "{{INPUT_PATH}}", "pattern": "*风电日志*.xlsx", "latest_only": true}},
+          {"id": "s3", "macro": "excel.read_table", "params": {"path": "$s2.files.0", "sheet": "运行日志"}},
+          {"id": "s4", "macro": "transform.filter", "params": {"rows": "$s3.rows", "conditions": [{"field": "停机类别", "op": "eq", "value": "故障"}]}},
+          {"id": "s5", "macro": "transform.aggregate", "params": {"rows": "$s4.rows", "operations": {"故障次数": {"op": "count"}, "总停机时长": {"op": "sum", "field": "停机时长"}}}}
+        ]
+      }
+    }
+  ]
+}

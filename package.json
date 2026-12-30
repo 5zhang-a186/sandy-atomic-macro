@@ -1,0 +1,21 @@
+{
+  "name": "sandy-atomic-macro",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sandy：自然语言 → 原子宏规划 → 确定性代码生成的工业 RPA 助手",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "backend": "uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload",
+    "test:atomic": "python -m unittest discover -s atomic-core/tests -v"
+  },
+  "dependencies": {
+    "vue": "^3.4.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.4.0"
+  }
+}

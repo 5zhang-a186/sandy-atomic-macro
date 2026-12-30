@@ -1,0 +1,15 @@
+# =====================================================================
+# backend 依赖清单（安装：& .venv\Scripts\pip.exe install -r requirements.txt）
+# 说明：
+# - fastapi / uvicorn / jieba / openai / pydantic 已在 .venv 中安装（fastapi 0.141.1 等）。
+# - 其余（SQLAlchemy、python-dotenv）为骨架新增依赖，需安装。
+# - 生成的业务脚本依赖锁定仍以 demo/demo/MyDeskFile/依赖包清单.md 为唯一来源，
+#   本文件只管后端框架自身，不约束业务脚本。
+# =====================================================================
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.29
+openai>=1.40
+pydantic>=2.6
+jieba>=0.42
+SQLAlchemy>=2.0
+python-dotenv>=1.0

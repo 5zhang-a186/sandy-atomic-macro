@@ -1,0 +1,8 @@
+{"request":"分析今日风电日志","intent":"读取今日风电日志并统计故障记录","missing_inputs":[],"steps":[
+{"id":"s1","macro":"date.resolve","params":{"expression":"今日"}},
+{"id":"s2","macro":"file.find","params":{"directory":"./input","pattern":"*风电日志*.xlsx","latest_only":true}},
+{"id":"s3","macro":"excel.read_table","params":{"path":"$s2.files.0","sheet":"运行日志"}},
+{"id":"s4","macro":"transform.filter","params":{"rows":"$s3.rows","conditions":[{"field":"停机类别","op":"eq","value":"故障"}]}},
+{"id":"s5","macro":"transform.aggregate","params":{"rows":"$s4.rows","operations":{"故障次数":{"op":"count"},"总停机时长":{"op":"sum","field":"停机时长"}}}}
+]}
+
